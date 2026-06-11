@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuditBot v3.5 - Tesouraria ADS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .xml-font { font-family: 'Courier New', Courier, monospace; }
+        .modal-bg { background-color: rgba(0,0,0,0.8); transition: opacity 0.3s ease; }
+        input[type="date"] { border: 2px solid #ddd; padding: 10px; border-radius: 8px; font-weight: bold; width: 100%; color: #333;}
+        input[type="date"]:focus { border-color: #3b82f6; outline: none; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased pb-20">
+
+    <div class="bg-black text-gray-400 p-2 text-[10px] flex justify-between px-6 uppercase tracking-widest sticky top-0 z-50">
+        <span>AuditBot | ADS 2026 | Prof. Coordenador: Gestão Financeira</span>
+        <span id="header-relógio">---</span>
+    </div>
+
+    <nav class="bg-blue-900 text-white p-4 shadow-xl flex justify-between items-center border-b-4 border-cyan-500 z-40 sticky" style="top: 28px;">
+        <div class="text-2xl font-black flex items-center tracking-tighter">
+            <i class="fa-solid fa-microchip mr-3 text-cyan-400"></i> AUDITBOT <span class="ml-2 text-xs font-light text-cyan-200">ENTERPRISE RESOURCE</span>
+        </div>
+        <button onclick="limparFiltros()" class="text-[10px] bg-blue-800 px-3 py-1 rounded hover:bg-blue-700 transition font-bold uppercase">Resetar Filtros</button>
+    </nav>
+
+    <div class="container mx-auto p-6">
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
+            <div onclick="filtrarStatus('Pendente')" class="cursor-pointer transform hover:scale-105 transition bg-white rounded-xl shadow-md p-5 border-l-8 border-red-600">
+                <p class="text-gray-400 text-[10px] font-bold uppercase">Pendentes</p>
+                <p class="text-4xl font-black text-gray-800" id="count-pendente">0</p>
+            </div>
+            <div onclick="filtrarStatus('Em Processamento')" class="cursor-pointer transform hover:scale-105 transition bg-white rounded-xl shadow-md p-5 border-l-8 border-yellow-500">
+                <p class="text-gray-400 text-[10px] font-bold uppercase">Processamento</p>
+                <p class="text-4xl font-black text-gray-800" id="count-proc">0</p>
+            </div>
+            <div onclick="filtrarStatus('Conciliado')" class="cursor-pointer transform hover:scale-105 transition bg-white rounded-xl shadow-md p-5 border-l-8 border-green-500">
+                <p class="text-gray-400 text-[10px] font-bold uppercase">Conciliadas</p>
+                <p class="text-4xl font-black text-gray-800" id="count-conc">0</p>
+            </div>
+            <div class="bg-gray-800 rounded-xl shadow-md p-5 border-b-4 border-gray-900 text-white">
+                <p class="text-gray-400 text-[10px] font-bold uppercase">Total Portfólio</p>
+                <p class="text-xl font-black mt-1" id="total-geral">R$ 0,00</p>
+            </div>
+            <div class="bg-blue-600 rounded-xl shadow-md p-5 border-b-4 border-blue-900 text-white">
+                <p class="text-blue-200 text-[10px] font-bold uppercase">Total Conciliado</p>
+                <p class="text-xl font-black mt-1" id="total-conciliado">R$ 0,00</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200">
+            <div class="p-6 border-b flex justify-between items-center bg-gray-50">
+                <h2 class="text-xl font-black text-blue-900 uppercase">Fila de Auditoria em Lote</h2>
+                <button id="btnImportar" onclick="importarNF()" class="bg-cyan-600 hover:bg-cyan-700 text-white font-black py-2 px-6 rounded-full shadow-lg transition-all text-xs uppercase tracking-widest">
+                    <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Importar Lote (XML)
+                </button>
+            </div>
+
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-100 text-gray-600 text-[10px] uppercase tracking-widest">
+                        <th class="py-4 px-6">ID NF (XML)</th>
+                        <th class="py-4 px-6">Emissor / Fornecedor</th>
+                        <th class="py-4 px-6">Vencimento</th>
+                        <th class="py-4 px-6 text-center">Status</th>
+                        <th class="py-4 px-6 text-right">Valor Bruto</th>
+                        <th class="py-4 px-6 text-center">Farol</th>
+                        <th class="py-4 px-6 text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100" id="tabela-corpo"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div id="modal-content" class="p-8"></div>
+            <div class="p-4 border-t bg-gray-50 text-right">
+                <button onclick="fecharModal()" class="bg-gray-800 text-white px-6 py-2 rounded font-bold text-xs uppercase hover:bg-black transition">Fechar Janela</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 hidden bg-gray-900 text-white px-8 py-4 rounded-full shadow-2xl font-bold z-50 border-2 border-cyan-500 text-sm"></div>
+
+    <script>
+        // DB com 8 exemplos (repetição de TechCorp e Comercial Souza)
+        let db = [
+            { id: 'NF-2026-001', tipo: 'Pagar', status: 'Pendente', valor: 4500.00, emissor: 'TechCorp TI Solutions', cnpj: '00.111.222/0001-33', email: 'contato@techcorp.com.br', tel: '(11) 4002-8922', endereco: 'Av. Paulista, 1000 - SP', razao: 'TECHCORP SERVICOS DE TECNOLOGIA LTDA', vencimento: '2026-03-15', quatacaoDate: null },
+            { id: 'REC-2026-092', tipo: 'Receber', status: 'Pendente', valor: 12500.50, emissor: 'Comercial Souza ME', cnpj: '44.555.666/0001-77', email: 'financeiro@souza.com', tel: '(21) 2233-4455', endereco: 'Rua das Flores, 45 - RJ', razao: 'SOUZA COMERCIO DE ALIMENTOS LTDA', vencimento: '2026-03-20', quatacaoDate: null },
+            { id: 'NF-2026-005', tipo: 'Pagar', status: 'Em Processamento', valor: 850.00, emissor: 'Limpeza e Cia', cnpj: '11.222.333/0001-44', email: 'adm@limpezacia.com.br', tel: '(31) 98877-6655', endereco: 'Rua Curitiba, 200 - MG', razao: 'LIMPEZA E HIGIENIZACAO EXPRESSA', vencimento: '2026-04-01', quatacaoDate: null },
+            { id: 'NF-2026-010', tipo: 'Pagar', status: 'Conciliado', valor: 3200.00, emissor: 'Brasil Logística', cnpj: '99.888.777/0001-22', email: 'sac@brasillog.com', tel: '(41) 3344-5566', endereco: 'Av. das Araucárias, 500 - PR', razao: 'BRASIL LOGISTICA E TRANSPORTES SA', vencimento: '2026-03-10', quatacaoDate: '2026-03-09' },
+            // Notas Adicionais
+            { id: 'NF-2026-012', tipo: 'Pagar', status: 'Pendente', valor: 2100.00, emissor: 'TechCorp TI Solutions', cnpj: '00.111.222/0001-33', email: 'contato@techcorp.com.br', tel: '(11) 4002-8922', endereco: 'Av. Paulista, 1000 - SP', razao: 'TECHCORP SERVICOS DE TECNOLOGIA LTDA', vencimento: '2026-03-28', quatacaoDate: null },
+            { id: 'REC-2026-105', tipo: 'Receber', status: 'Em Processamento', valor: 5400.00, emissor: 'Comercial Souza ME', cnpj: '44.555.666/0001-77', email: 'financeiro@souza.com', tel: '(21) 2233-4455', endereco: 'Rua das Flores, 45 - RJ', razao: 'SOUZA COMERCIO DE ALIMENTOS LTDA', vencimento: '2026-04-10', quatacaoDate: null },
+            { id: 'NF-2026-018', tipo: 'Pagar', status: 'Conciliado', valor: 950.40, emissor: 'Papelaria Central', cnpj: '22.333.444/0001-55', email: 'vendas@papelaria.com', tel: '(19) 3232-1010', endereco: 'Rua 13 de Maio, 80 - Campinas, SP', razao: 'PAPELARIA E DISTRIBUIDORA CENTRAL LTDA', vencimento: '2026-03-05', quatacaoDate: '2026-03-04' },
+            { id: 'REC-2026-110', tipo: 'Receber', status: 'Pendente', valor: 7800.00, emissor: 'Serralheria Alpha', cnpj: '55.666.777/0001-88', email: 'alpha@gmail.com', tel: '(11) 5566-7788', endereco: 'Rua Metal, 20 - Osasco, SP', razao: 'SERRALHERIA E ESTRUTURAS ALPHA LTDA', vencimento: '2026-03-25', quatacaoDate: null }
+        ];
+
+        let ultimaImportacao = 0;
+        let filtroAtual = 'Todos';
+
+        function renderizar() {
+            const corpo = document.getElementById('tabela-corpo');
+            corpo.innerHTML = '';
+
+            // Recalcular TOTAIS
+            const totalGeral = db.reduce((sum, item) => sum + item.valor, 0);
+            const totalConciliado = db.filter(x => x.status === 'Conciliado').reduce((sum, item) => sum + item.valor, 0);
+
+            document.getElementById('total-geral').innerText = formatarMoeda(totalGeral);
+            document.getElementById('total-conciliado').innerText = formatarMoeda(totalConciliado);
+
+            // Atualizar Faróis
+            document.getElementById('count-pendente').innerText = db.filter(x => x.status === 'Pendente').length;
+            document.getElementById('count-proc').innerText = db.filter(x => x.status === 'Em Processamento').length;
+            document.getElementById('count-conc').innerText = db.filter(x => x.status === 'Conciliado').length;
+
+            const itensFiltrados = filtroAtual === 'Todos' ? db : db.filter(x => x.status === filtroAtual);
+
+            itensFiltrados.forEach((item, index) => {
+                const globalIndex = db.indexOf(item); 
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-blue-50 transition border-b";
+
+                const corFarol = item.status === 'Pendente' ? 'bg-red-500' : (item.status === 'Conciliado' ? 'bg-green-500' : 'bg-yellow-500');
+
+                let operacaoFinal = `<span class="px-2 py-1 rounded text-[10px] font-black ${item.tipo === 'Pagar' ? 'bg-orange-100 text-orange-700' : 'bg-cyan-100 text-cyan-700'}">${item.tipo.toUpperCase()}</span>`;
+                if (item.status === 'Conciliado') {
+                    operacaoFinal = `<span class="text-green-600 font-black text-xs cursor-pointer hover:text-green-800" onclick="verInfoQuitacao(${globalIndex})"><i class="fa-solid fa-money-bill-1-wave mr-1"></i> QUITADO</span>`;
+                }
+
+                const vencimentoFinal = item.status !== 'Conciliado' 
+                    ? `<span class="underline cursor-pointer font-bold hover:text-blue-800" onclick="alterarVencimento(${globalIndex})">${formatarData(item.vencimento)}</span>`
+                    : `<span class="text-gray-400 font-medium">${formatarData(item.vencimento)}</span>`;
+
+                tr.innerHTML = `
+                    <td class="py-5 px-6 font-mono text-blue-600 underline cursor-pointer hover:text-blue-800 text-xs" onclick="verXML(${globalIndex})">${item.id}</td>
+                    <td class="py-5 px-6 font-semibold text-gray-800 underline cursor-pointer hover:text-blue-900 text-sm" onclick="verCadastro(${globalIndex})">${item.emissor}</td>
+                    <td class="py-5 px-6 text-sm font-medium">${vencimentoFinal}</td>
+                    <td class="py-5 px-6 text-center">${operacaoFinal}</td>
+                    <td class="py-5 px-6 font-black text-right text-gray-950 text-base">R$ ${item.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                    <td class="py-5 px-6 text-center"><span class="${corFarol} h-3 w-3 rounded-full inline-block shadow-lg"></span></td>
+                    <td class="py-5 px-6 text-center">
+                        ${item.status !== 'Conciliado' 
+                            ? `<button onclick="solicitarQuitacao(${globalIndex})" class="bg-blue-900 text-white text-[9px] px-3 py-1.5 rounded-md font-black uppercase hover:bg-black transition shadow-sm">Conciliar</button>` 
+                            : `<button onclick="solicitarEstorno(${globalIndex})" class="bg-gray-100 text-red-600 border border-red-200 text-[9px] px-3 py-1.5 rounded-md font-black uppercase hover:bg-red-500 hover:text-white transition">Estornar</button>`
+                        }
+                    </td>
+                `;
+                corpo.appendChild(tr);
+            });
+        }
+
+        // --- FUNÇÕES DE NEGÓCIO ---
+
+        function solicitarQuitacao(idx) {
+            const item = db[idx];
+            abrirModal(`
+                <h3 class="text-xl font-black text-blue-900 mb-6 uppercase border-b pb-4">Quitar Lançamento</h3>
+                <div class="space-y-4">
+                    <p class="text-sm italic text-gray-600">Documento: ${item.id} | ${item.emissor}</p>
+                    <p class="text-xs font-bold uppercase text-gray-500">Selecione a Data Efetiva:</p>
+                    <input type="date" id="input-date-quitacao" value="${new Date().toISOString().slice(0, 10)}">
+                    <button onclick="confirmarQuitacao(${idx})" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition">Confirmar Pagamento/Recebimento</button>
+                </div>
+            `);
+        }
+
+        function confirmarQuitacao(idx) {
+            const data = document.getElementById('input-date-quitacao').value;
+            if(!data) return;
+            db[idx].status = 'Conciliado';
+            db[idx].quatacaoDate = data;
+            fecharModal();
+            renderizar();
+            showToast("SUCESSO: Título conciliado e totais atualizados.");
+        }
+
+        function solicitarEstorno(idx) {
+            abrirModal(`
+                <h3 class="text-xl font-black text-red-700 mb-6 uppercase border-b pb-4">Estorno de Título</h3>
+                <div class="space-y-4">
+                    <p class="text-sm font-bold">Por que deseja estornar o documento ${db[idx].id}?</p>
+                    <textarea id="textarea-estorno-motivo" rows="3" class="w-full border-2 border-dashed border-red-200 rounded-xl p-3 text-sm focus:outline-none" placeholder="Motivo obrigatório..."></textarea>
+                    <button onclick="confirmarEstorno(${idx})" class="w-full bg-red-600 text-white font-bold py-3 rounded-xl hover:bg-red-700 transition">Estornar e Subtrair Valor</button>
+                </div>
+            `);
+        }
+
+        function confirmarEstorno(idx) {
+            if(!document.getElementById('textarea-estorno-motivo').value.trim()) { showToast("Erro: Informe o motivo."); return; }
+            db[idx].status = 'Pendente';
+            db[idx].quatacaoDate = null;
+            fecharModal();
+            renderizar();
+            showToast("ESTORNO: Valor removido do conciliado.");
+        }
+
+        function alterarVencimento(idx) {
+            abrirModal(`
+                <h3 class="text-xl font-black text-gray-800 mb-6 uppercase border-b pb-4">Reprogramar Vencimento</h3>
+                <input type="date" id="input-date-vencimento" value="${db[idx].vencimento}">
+                <button onclick="confirmarVencimento(${idx})" class="w-full bg-gray-900 text-white font-bold py-3 rounded-xl mt-4 hover:bg-black transition">Atualizar Data</button>
+            `);
+        }
+
+        function confirmarVencimento(idx) {
+            db[idx].vencimento = document.getElementById('input-date-vencimento').value;
+            fecharModal();
+            renderizar();
+            showToast("Vencimento alterado com sucesso.");
+        }
+
+        function verInfoQuitacao(idx) {
+            const item = db[idx];
+            abrirModal(`
+                <h3 class="text-2xl font-black text-green-700 mb-6 border-b-2 border-green-200 pb-4 uppercase italic">Comprovante Digital</h3>
+                <div class="bg-green-50 p-6 rounded-2xl border border-green-200 space-y-4">
+                    <div><p class="text-green-600 font-bold uppercase text-[9px]">Documento Auditado</p><p class="font-black text-xl text-green-950">${item.id}</p></div>
+                    <div><p class="text-green-600 font-bold uppercase text-[9px]">Valor Liquidado</p><p class="font-black text-2xl text-green-950">${formatarMoeda(item.valor)}</p></div>
+                    <div><p class="text-green-600 font-bold uppercase text-[9px]">Data da Liquidação</p><p class="font-bold text-lg">${formatarData(item.quatacaoDate)}</p></div>
+                </div>
+            `);
+        }
+
+        function verCadastro(idx) {
+            const item = db[idx];
+            abrirModal(`
+                <h3 class="text-2xl font-black text-blue-900 border-b pb-4 mb-4 uppercase">Ficha Cadastral</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                    <div><p class="text-gray-400 font-bold uppercase text-[9px]">Razão Social</p><p class="font-bold uppercase">${item.razao}</p></div>
+                    <div><p class="text-gray-400 font-bold uppercase text-[9px]">CNPJ</p><p class="font-bold text-blue-600 underline">${item.cnpj}</p></div>
+                    <div><p class="text-gray-400 font-bold uppercase text-[9px]">Contato</p><p class="font-bold">${item.tel} | ${item.email}</p></div>
+                    <div><p class="text-gray-400 font-bold uppercase text-[9px]">Localização</p><p class="font-bold">${item.endereco}</p></div>
+                </div>
+            `);
+        }
+
+        function verXML(idx) {
+            const item = db[idx];
+            abrirModal(`
+                <div class="xml-font bg-gray-50 border-2 border-dashed border-gray-400 p-4 text-[11px] text-gray-700 select-none">
+                    <p class="font-bold border-b mb-2">NF-e XML PREVIEW - AUDITBOT</p>
+                    &lt;emit&gt; &lt;CNPJ&gt;${item.cnpj.replace(/\D/g,'')}&lt;/CNPJ&gt; &lt;xNome&gt;${item.razao}&lt;/xNome&gt; &lt;/emit&gt;<br>
+                    &nbsp;&nbsp;&lt;dest&gt; &lt;CNPJ&gt;00999888000199&lt;/CNPJ&gt; &lt;xNome&gt;ADS AUDIT BOT S/A&lt;/xNome&gt; &lt;/dest&gt;<br>
+                    &nbsp;&nbsp;&lt;total&gt; &lt;vNF&gt;${item.valor.toFixed(2)}&lt;/vNF&gt; &lt;/total&gt;<br>
+                    &nbsp;&nbsp;&lt;infAdic&gt;${item.tipo.toUpperCase()} - VENCIMENTO: ${item.vencimento}&lt;/infAdic&gt;
+                </div>
+            `);
+        }
+
+        // --- AUXILIARES ---
+        function abrirModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('modal').classList.remove('hidden'); }
+        function fecharModal() { document.getElementById('modal').classList.add('hidden'); }
+        function filtrarStatus(status) { filtroAtual = status; renderizar(); showToast(`Filtro: ${status.toUpperCase()}`); }
+        function limparFiltros() { filtroAtual = 'Todos'; renderizar(); }
+        function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3000); }
+        function formatarMoeda(v) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+        function formatarData(iso) { if(!iso) return "---"; const [a,m,d] = iso.split('-'); return `${d}/${m}/${a}`; }
+
+        setInterval(() => { document.getElementById('header-relógio').innerText = new Date().toLocaleString('pt-BR'); }, 1000);
+        function importarNF() { 
+            const agora = Date.now(); 
+            if((agora-ultimaImportacao)/1000 < 10) { showToast(`SEGURANÇA: Aguarde mais ${Math.ceil(10-((agora-ultimaImportacao)/1000))}s.`); return; } 
+            ultimaImportacao = agora; 
+            showToast("NF's importadas com sucesso."); 
+        }
+
+        renderizar();
+    </script>
+</body>
+</html>
